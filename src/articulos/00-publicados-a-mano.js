@@ -1,0 +1,8 @@
+// Artículos publicados antes de la automatización (subidos a mano). No se regeneran.
+module.exports = [
+{ stub: true, date: '2026-11-30', slug: 'como-dejar-la-cocaina', title: 'Cómo dejar la cocaína: guía de alguien que lo consiguió', desc: 'Cómo dejar la cocaína paso a paso: por qué cuesta tanto, qué pasa cuando dejas de consumir y qué funciona de verdad, contado por alguien con más de 17 años limpio.' },
+{ stub: true, date: '2026-11-30', slug: 'como-dejar-el-alcohol', title: 'Cómo dejar de beber alcohol de forma segura', desc: 'Cómo dejar de beber alcohol de forma segura: señales de dependencia, por qué no debes dejarlo de golpe sin médico y pasos prácticos para mantenerte sobrio.' },
+{ stub: true, date: '2026-11-30', slug: 'mi-hijo-consume-drogas', title: 'Mi hijo o un familiar consume drogas: qué hacer y qué no', desc: 'Qué hacer si tu hijo, tu pareja o un familiar consume drogas o alcohol: señales de alarma, cómo hablar con él, qué errores evitar y cómo cuidarte tú.' },
+{ stub: true, date: '2026-12-01', slug: 'necesito-un-centro-de-desintoxicacion', title: '¿Necesito un centro de desintoxicación? Cuándo sí y qué alternativas hay', desc: '¿Necesitas un centro de desintoxicación? Cuándo es imprescindible, qué alternativas hay, opciones públicas gratuitas en España y qué hacer después de ingresar.' },
+{ stub: true, date: '2026-12-10', slug: 'test-de-drogas-farmacia', title: 'Test de drogas en farmacia: cómo funciona y qué hacer si da positivo', desc: 'Test de drogas en farmacia: cómo funciona, precio orientativo, cuánto tiempo detecta cada droga en orina y qué hacer como familia si el resultado da positivo.' },
+];
