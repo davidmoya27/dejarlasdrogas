@@ -1,0 +1,73 @@
+# Publica dejarlasdrogas.com: genera las páginas de los artículos (src/) y las sube por FTP.
+# Datos del FTP en Settings → Secrets and variables → Actions: FTP_HOST, FTP_USER, FTP_PASS.
+# No borra nada en el servidor: solo sube o sustituye archivos. Después avisa a Bing (IndexNow) de los artículos nuevos.
+name: Publicar en dejarlasdrogas.com
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'web/**', '.github/workflows/publicar.yml']
+  workflow_dispatch:
+concurrency: publicar
+env:
+  SITE: https://dejarlasdrogas.com
+  INDEXNOW_KEY: cc9b10bd2b868ee2e8a0c0fca880a87a
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Generar páginas y sitemap
+        run: cd src && OUT=../web TODAY=$(TZ=Europe/Madrid date +%F) node build_articulos.js
+      - name: Elegir archivos a subir
+        run: |
+          node -e "require('./src/articulos.js').filter(a=>!a.stub).forEach(a=>console.log(a.slug+'.html'))" > lista.txt
+          echo sitemap.xml >> lista.txt
+          git ls-files web | sed 's|^web/||' >> lista.txt
+          sort -u lista.txt -o lista.txt
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || ! git diff --quiet HEAD~1 HEAD -- .github/workflows/publicar.yml 2>/dev/null || ! git rev-parse -q --verify HEAD~1 >/dev/null; then
+            nuevos=$(ls src/articulos/*.js)
+          else
+            nuevos=$(git diff --name-only --diff-filter=A HEAD~1 HEAD -- src/articulos/ || true)
+          fi
+          : > nuevas_urls.txt
+          for f in $nuevos; do
+            node -e "const m=require('./$f');[].concat(m).filter(a=>!a.stub).forEach(a=>console.log(process.env.SITE+'/'+a.slug+'.html'))" >> nuevas_urls.txt
+          done
+          echo "== Archivos a subir"; cat lista.txt
+          echo "== URLs nuevas"; cat nuevas_urls.txt
+      - name: Subir por FTP
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASS: ${{ secrets.FTP_PASS }}
+        run: |
+          set -e
+          [ -n "$FTP_HOST" ] && [ -n "$FTP_USER" ] && [ -n "$FTP_PASS" ] || { echo "Faltan los secretos FTP_HOST / FTP_USER / FTP_PASS"; exit 1; }
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            echo "Subiendo $f"
+            curl --silent --show-error --fail --ssl --insecure --retry 3 --ftp-create-dirs \
+              --user "$FTP_USER:$FTP_PASS" -T "web/$f" "ftp://$FTP_HOST/$f"
+          done < lista.txt
+      - name: Comprobar que la web responde
+        run: |
+          sleep 5; mal=0
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE/$f")
+            echo "$code $SITE/$f"; [ "$code" = "200" ] || mal=1
+          done < lista.txt
+          exit $mal
+      - name: Avisar a Bing (IndexNow)
+        run: |
+          [ -s nuevas_urls.txt ] || { echo "Sin artículos nuevos"; exit 0; }
+          urls=$(node -e "console.log(JSON.stringify(require('fs').readFileSync('nuevas_urls.txt','utf8').trim().split('\n').concat([process.env.SITE+'/sitemap.xml'])))")
+          body="{\"host\":\"dejarlasdrogas.com\",\"key\":\"$INDEXNOW_KEY\",\"keyLocation\":\"$SITE/$INDEXNOW_KEY.txt\",\"urlList\":$urls}"
+          code=$(curl -s -o resp.txt -w '%{http_code}' -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' -d "$body")
+          echo "IndexNow: HTTP $code"; cat resp.txt
+          case "$code" in 200|202) ;; *) echo "::warning::IndexNow respondió $code";; esac
